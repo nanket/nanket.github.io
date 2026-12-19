@@ -57,7 +57,7 @@ const poss=n=>n+(/s$/i.test(n)?'’':'’s');
 {const a=$('#app'),q=`h=${encodeURIComponent(HOST)}&r=${encodeURIComponent(code)}&w=${PORT}`;if(/iPhone|iPad|iPod/.test(navigator.userAgent)){a.href='carromar://join?'+q;a.hidden=false}
   else if(/Android/.test(navigator.userAgent)&&ARURL&&location.protocol==='http:'){a.querySelector('small').textContent='Uses the camera, in Chrome';a.onclick=()=>{a.href=`${ARURL}?${q}&i=${id}&n=${encodeURIComponent($('#name').value.trim())}`};a.href=`${ARURL}?${q}&i=${id}`;a.hidden=false}}
 function connect(){if(ws&&ws.readyState<2)return;try{ws=new WebSocket(`ws://${HOST}:${PORT}`)}catch(e){setTimeout(connect,1500);return}ws.onopen=()=>say({t:'hi',r:code,id});ws.onmessage=e=>{live=true;lostAt=0;S=JSON.parse(e.data);take()};ws.onclose=()=>{if(live&&!lostAt)lostAt=Date.now();live=false;setTimeout(connect,700)}}
-connect();setInterval(()=>say({t:'ping'}),2500);document.addEventListener('visibilitychange',()=>{if(!document.hidden)connect()});
+connect();setInterval(()=>say({t:'ping'}),2500);if(location.protocol==='https:')setTimeout(()=>{if(!S)$('#at').textContent='Tap Allow when Chrome asks about devices on your network. Stay on the same Wi-Fi'},3500);document.addEventListener('visibilitychange',()=>{if(!document.hidden)connect()});
 
 function take(){
   if(S.seat!==seat){seat=S.seat;pos={};st={};slide=0;sent=9;if(seat)$('#mine').src=STR[seat].src;if(!seat&&AR.on)leaveAR()}
