@@ -95,7 +95,7 @@ function veil(){
   else if(!live&&!S){a='';}
   else if(seat&&S){if(S.screen==='home'){a='You’re in';b=`Waiting for ${S.names[0]} to start`}else if(S.paused){a='Paused';b=`${S.names[0]} paused the game`}
     else if(S.screen==='over'){const o=S.over;if(S.mode==='rush'){const f=o.rank[0];a=f===seat?'You win!':`${S.names[f]} wins`;l=o.rank.map(s=>`<li><span>${esc(who(s))}</span><b>${S.rush[s]}</b></li>`).join('')}else{const w=o.won===team(seat);a=w?(o.last?'Match won!':'You win!'):(o.last?'Match lost':'They win');b=`Match ${S.score[team(seat)]} to ${S.score[1-team(seat)]}. `}b+=`${S.names[0]} starts the next one`}}
-  v.hidden=!a;if(a){v.querySelector('h2').textContent=a;v.querySelector('p').textContent=b;const o=v.querySelector('ol');if(o.h!==l){o.h=l;o.innerHTML=l}}
+  v.hidden=!a;const k=[a,b,l].join();if(a&&v.k!==k){v.k=k;v.querySelector('h2').textContent=a;v.querySelector('p').textContent=b;v.querySelector('ol').innerHTML=l}
 }
 $('#seats').onclick=e=>{const b=e.target.closest('.seat');if(!b||b.disabled)return;const n=$('#name').value.trim();if(!n){$('#name').focus();$('#name').placeholder='Type your name first';return}try{localStorage.name=n}catch(e){}$('#name').blur();say({t:'sit',s:+b.dataset.s,n});if(T&&!AR.on&&(location.protocol==='https:'||FAKE)){startAR();setTimeout(()=>{if(AR.on&&!seat)leaveAR()},3000)}};
 $('#up').onclick=()=>say({t:'up'});
@@ -111,20 +111,27 @@ const end=ok=>()=>{if(!pull)return;const d=steady,p=strong,o=st[seat];const had=
 play.addEventListener('pointerup',end(true));play.addEventListener('pointercancel',end(false));
 
 // drawing
-const cv=$('#board'),g=cv.getContext('2d');let W=0,K=1;const FR=.052;
-function size(){if(!seat)return;if(AR.on){cv.width=cv.height=1024;K=1024/(2*(HALF+FR));W=1024;return}const r=Math.min(innerWidth-16,innerHeight-330,620);W=Math.max(240,r);const d=Math.min(3,devicePixelRatio||1);cv.style.width=cv.style.height=W+'px';cv.width=cv.height=W*d;K=cv.width/(2*(HALF+FR))}
+const cv=$('#board'),g=cv.getContext('2d');let W=0,K=1,drawn=[];const FR=.052;
+function size(){if(!seat)return;drawn=[];if(AR.on){cv.width=cv.height=1024;K=1024/(2*(HALF+FR));W=1024;return}const r=Math.min(innerWidth-16,innerHeight-330,620);W=Math.max(240,r);const d=Math.min(3,devicePixelRatio||1);cv.style.width=cv.style.height=W+'px';cv.width=cv.height=W*d;K=cv.width/(2*(HALF+FR))}
 addEventListener('resize',size);
 const X=x=>cv.width/2+x*K,Y=y=>cv.height/2-y*K;
 function ring(x,y,r,c,w){g.beginPath();g.arc(X(x),Y(y),r*K,0,7);g.strokeStyle=c;g.lineWidth=w*K;g.stroke()}
 function disc(x,y,r,f){g.beginPath();g.arc(X(x),Y(y),r*K,0,7);g.fillStyle=f;g.fill()}
 function look(s,d){let best=1e9,hit=null;const lim=HALF-SR;for(const a of[0,1])if(Math.abs(d[a])>1e-6){const t=((d[a]>0?lim:-lim)-s[a])/d[a];if(t>0&&t<best)best=t}
   for(const i in pos){const o=pos[i],dx=o.x-s[0],dy=o.y-s[1],b=dx*d[0]+dy*d[1];if(b<=0)continue;const h=dx*dx+dy*dy-b*b,R=SR+CR;if(h>=R*R)continue;const t=b-Math.sqrt(R*R-h);if(t>=0&&t<best){best=t;hit=o}}return[best,hit]}
+// has anything changed that can be seen on the board? Once a second the answer is yes, in case the browser lost the picture
+const fine=v=>Math.round(v*1e5);
+function changed(now){const a=[now/1e3|0,AR.on,seat,S.can,S.level,BOARD.complete];if(steady)a.push(...steady.map(fine));for(const i in pos){const o=pos[i];a.push(i,o.k,fine(o.x),fine(o.y))}for(const s in st){const o=st[s];a.push(s,STR[s].complete,fine(o.x),fine(o.y))}const old=drawn;drawn=a;return a.length!==old.length||a.some((v,i)=>v!==old[i])}
 let was=0;
 function frame(now){requestAnimationFrame(frame);if(!sess)tick(now)}
 function tick(now){const dt=Math.min(.05,(now-was)/1000);was=now;veil();$('#shout').classList.toggle('on',Date.now()<shoutT&&!!$('#shout .b').textContent);if(AR.on)placeText();if(!seat||!S)return;if(!W)size();
   const k=1-Math.exp(-dt*28);for(const o of[...Object.values(pos),...Object.values(st)]){o.x+=(o.tx-o.x)*k;o.y+=(o.ty-o.y)*k}
   if(S.can&&Math.abs(slide-sent)>.004&&now-aimAt>30){sent=slide;aimAt=now;say({t:'slide',o:slide})}
   if(pull&&pull.d&&steady){const a=1-Math.exp(-dt*14);let x=steady[0]+(pull.d[0]-steady[0])*a,y=steady[1]+(pull.d[1]-steady[1])*a;const n=Math.hypot(x,y)||1;steady=[x/n,y/n];strong+=(pull.p-strong)*a;if(now-aimAt>45){aimAt=now;say({t:'aim',x:steady[0],y:steady[1],p:strong})}}
+  const R=rail.clientWidth,kn=$('#knob');kn.style.left=30+(R-60)*(slide+1)/2+'px';kn.style.setProperty('--v',pull&&steady?strong:S.mode==='rush'&&!S.can?S.ready:0);kn.style.setProperty('--p',pull?`rgb(255,${180-130*strong},15)`:'#FFF8EC');
+  if(changed(now))paint();if(AR.on&&FAKE)draw3()
+}
+function paint(){
   const w=cv.width,f=FR*K;g.clearRect(0,0,w,w);const G=g.createLinearGradient(0,0,0,w);G.addColorStop(0,'#5b2a15');G.addColorStop(1,'#753a1f');g.fillStyle=G;g.beginPath();g.roundRect?g.roundRect(0,0,w,w,f*.6):g.rect(0,0,w,w);g.fill();g.strokeStyle='#d9a45c';g.lineWidth=Math.max(1,f*.05);g.beginPath();g.roundRect?g.roundRect(f*.3,f*.3,w-f*.6,w-f*.6,f*.4):g.rect(f*.3,f*.3,w-f*.6,w-f*.6);g.stroke();
   if(BOARD.complete)g.drawImage(BOARD,f,f,w-2*f,w-2*f);g.strokeStyle='#2b1208';g.lineWidth=f*.12;g.strokeRect(f,f,w-2*f,w-2*f);
   for(const a of[-1,1])for(const b of[-1,1])disc(a*(HALF-PR),b*(HALF-PR),PR,'#0d0706');
@@ -135,8 +142,7 @@ function tick(now){const dt=Math.min(.05,(now-was)/1000);was=now;veil();$('#shou
   if(AR.on){g.fillStyle='#0005';for(const o of[...Object.values(pos),...Object.values(st)]){g.beginPath();g.arc(X(o.x+.0015),Y(o.y-.002),(CR+.004)*K,0,7);g.fill()}}
   else for(const i in pos){const o=pos[i],c=[['#f3ead3','#b6a27e'],['#231d1b','#7a6f66'],['#E5263B','#8f0a1a']][o.k];g.shadowColor='#0007';g.shadowBlur=.006*K;g.shadowOffsetY=.003*K;disc(o.x,o.y,CR,c[0]);g.shadowColor='transparent';ring(o.x,o.y,CR-.001,c[1],.0013);ring(o.x,o.y,CR*.62,c[1],.0014);ring(o.x,o.y,CR*.3,c[1],.0013)}
   if(!AR.on)for(const s in st){const o=st[s],r=SR*K,I=STR[s];g.shadowColor='#0008';g.shadowBlur=.008*K;g.shadowOffsetY=.004*K;disc(o.x,o.y,SR,'#fff');g.shadowColor='transparent';if(I.complete){g.save();g.beginPath();g.arc(X(o.x),Y(o.y),r,0,7);g.clip();g.drawImage(I,X(o.x)-r,Y(o.y)-r,2*r,2*r);g.restore()}}
-  const R=rail.clientWidth,kn=$('#knob');kn.style.left=30+(R-60)*(slide+1)/2+'px';kn.style.setProperty('--v',pull&&steady?strong:S.mode==='rush'&&!S.can?S.ready:0);kn.style.setProperty('--p',pull?`rgb(255,${180-130*strong},15)`:'#FFF8EC');
-  if(AR.on){top3.needsUpdate=true;if(FAKE)draw3()}
+  if(AR.on)top3.needsUpdate=true
 }
 requestAnimationFrame(frame);
 
